@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8">
+<title>لیست پروکسی‌های تلگرام</title>
+<style>
+  body {
+    font-family: sans-serif;
+    background: #121212;
+    color: #f1f1f1;
+    direction: rtl;
+    padding: 20px;
+  }
+  h1 {
+    text-align: center;
+    color: #00d2ff;
+    margin-bottom: 20px;
+  }
+  .proxy-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px,1fr));
+    gap: 15px;
+  }
+  .proxy-card {
+    background: #1e1e1e;
+    border-radius: 10px;
+    padding: 15px;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.5);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .proxy-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 5px 15px rgba(0,0,0,0.7);
+  }
+  .proxy-card h3 {
+    margin: 0;
+    color: #00d2ff;
+  }
+  .proxy-card p {
+    color: #cccccc;
+    font-size: 14px;
+    margin: 5px 0;
+  }
+  .buttons {
+    margin-top: 10px;
+    display: flex;
+    gap: 8px;
+  }
+  button {
+    flex: 1;
+    padding: 8px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    color: white;
+    font-weight: bold;
+    transition: background 0.2s ease;
+  }
+  .connect { background: #28a745; }
+  .connect:hover { background: #218838; }
+  .copy { background: #007bff; }
+  .copy:hover { background: #0056b3; }
+  .qr { background: #6c757d; }
+  .qr:hover { background: #5a6268; }
+  img.qr-image {
+    margin-top: 10px;
+    display: block;
+    max-width: 100%;
+  }
+  pre.error {
+    color: #ff6b6b;
+    background: rgba(255, 0, 0, 0.1);
+    padding: 10px;
+    border-radius: 5px;
+  }
+</style>
+</head>
+<body>
+
+<h1>📡 لیست پروکسی‌های تلگرام</h1>
+<div id="proxyList" class="proxy-list"></div>
+<pre id="errorMsg" class="error" style="display:none;"></pre>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const API_BASE = "https://mtpro.xyz/api/";
+const USE_CORS_PROXY = false; // اگر CORS خطا داد، true کن
+
+async function fetchProxies(type) {
+  const url = (USE_CORS_PROXY ? "https://cors-anywhere.herokuapp.com/" : "") +
+              API_BASE + "?type=" + type;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(res.status + " " + res.statusText);
+  return await res.json();
+}
+
+function createProxyCard(p, type) {
+  const card = document.createElement("div");
+  card.className = "proxy-card";
+  const title = type === "mtproto" ? `MTPROTO • ${p.country}` : `SOCKS5 • ${p.country}`;
+  const info = `<h3>${title}</h3><p>پینگ: ${p.ping} ms</p><p>ارائه‌دهنده: ${p.provider}</p>`;
+  card.innerHTML = info;
+  const connectUrl = type==="mtproto"
+    ? `tg://proxy?server=${p.host}&port=${p.port}&secret=${p.secret}`
+    : `socks5://${p.ip}:${p.port}`;
+  const copyText = type==="mtproto"
+    ? `${p.host}:${p.port}:${p.secret}`
+    : `${p.ip}:${p.port}`;
+  addButtons(card, connectUrl, copyText);
+  return card;
+}
+
+function addButtons(card, connectUrl, copyText) {
+  const div = document.createElement("div");
+  div.className = "buttons";
+  const btnC = Object.assign(document.createElement("button"), {className:"connect", innerText:"اتصال"});
+  btnC.onclick = () => window.location.href = connectUrl;
+  const btnP = Object.assign(document.createElement("button"), {className:"copy", innerText:"کپی"});
+  btnP.onclick = () => { navigator.clipboard.writeText(copyText); alert("کپی شد!"); };
+  const btnQ = Object.assign(document.createElement("button"), {className:"qr", innerText:"QR"});
+  btnQ.onclick = () => {
+    const qrDiv = document.createElement("div");
+    new QRCode(qrDiv, {text:connectUrl, width:150, height:150});
+    qrDiv.querySelector("img").classList.add("qr-image");
+    card.appendChild(qrDiv);
+    btnQ.disabled = true;
+  };
+  [btnC,btnP,btnQ].forEach(b=>div.appendChild(b));
+  card.appendChild(div);
+}
+
+async function init() {
+  const container = document.getElementById("proxyList");
+  const errEl = document.getElementById("errorMsg");
+
+  // داده آزمایشی اولیه
+  const dummyM = [{host:"example.com",port:443,secret:"ee1234",country:"US",provider:"AMAZON",ping:42}];
+  const dummyS = [{ip:"127.0.0.1",port:1080,country:"US",provider:"AMAZON",ping:42}];
+  dummyM.forEach(p=>container.appendChild(createProxyCard(p,"mtproto")));
+  dummyS.forEach(p=>container.appendChild(createProxyCard(p,"socks")));
+
+  try {
+    const [mt,so] = await Promise.all([fetchProxies("mtproto"), fetchProxies("socks")]);
+    container.innerHTML = "";
+    mt.forEach(p=>container.appendChild(createProxyCard(p,"mtproto")));
+    so.forEach(p=>container.appendChild(createProxyCard(p,"socks")));
+  } catch (e) {
+    errEl.style.display = "block";
+    errEl.innerText = "خطا در دریافت از API:\n" + e;
+  }
+}
+
+init();
+</script>
+</body>
+</html>
